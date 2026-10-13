@@ -42,26 +42,37 @@ jobs:
       - name: Run tests
         run: flutter test
 
-      # Debug signing keeps this check independent of signing credentials.
-      - name: Build release APK
-        run: flutter build apk --release
+      - name: Build per-architecture APKs
+        run: |
+          flutter build apk --release --split-per-abi
+          mkdir dist
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            cp "build/app/outputs/flutter-apk/app-$abi-release.apk" dist/
+          done
+
+      - name: Build universal APK
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk dist/
 
       # AndroidX adds an app-specific receiver permission; reject android.permission.* requests.
-      - name: Check APK requests no system permissions
+      - name: Check APKs request no system permissions
         run: |
           SDK_BUILD_TOOLS=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
           AAPT="$ANDROID_HOME/build-tools/$SDK_BUILD_TOOLS/aapt"
-          "$AAPT" dump permissions build/app/outputs/flutter-apk/app-release.apk
-          if "$AAPT" dump permissions build/app/outputs/flutter-apk/app-release.apk \
-              | grep "uses-permission" | grep -q "android.permission."; then
-            echo "::error::Release APK requests system permissions but should request none (especially not INTERNET)."
-            exit 1
-          fi
+          for apk in dist/*.apk; do
+            "$AAPT" dump permissions "$apk"
+            if "$AAPT" dump permissions "$apk" \
+                | grep "uses-permission" | grep -q "android.permission."; then
+              echo "::error::$apk requests system permissions but should request none (especially not INTERNET)."
+              exit 1
+            fi
+          done
 
-      - name: Upload APK artifact
+      - name: Upload unsigned APKs
         uses: actions/upload-artifact@v4
         with:
-          name: shopping-list-release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: shopping-list-unsigned-apks
+          path: dist/*.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
