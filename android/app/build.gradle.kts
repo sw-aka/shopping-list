@@ -27,7 +27,6 @@ android {
 
     buildTypes {
         release {
-            // Keep debug signing available for CI when environment signing settings are absent.
             val keystore = System.getenv("SHOPPING_LIST_KEYSTORE")
             signingConfig = if (keystore != null) {
                 val password = System.getenv("SHOPPING_LIST_KEYSTORE_PASSWORD")
@@ -41,7 +40,7 @@ android {
                     keyAlias = alias
                 }
             } else {
-                signingConfigs.getByName("debug")
+                null
             }
         }
     }
