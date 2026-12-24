@@ -1,4 +1,4 @@
-A small shopping list that works fully offline. It asks for no Android permissions and has no accounts, ads or tracking. Your list never leaves the device.
+A small shopping list that works fully offline. It asks for no Android permissions and has no accounts, ads or tracking. The app never sends your list anywhere unless you share it.
 
 <b>The list</b>
 <ul>
