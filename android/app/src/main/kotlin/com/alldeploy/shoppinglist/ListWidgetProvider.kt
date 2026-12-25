@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.view.View
 import android.widget.RemoteViews
 
 /** Widget taps update the shared store, which Flutter reloads on resume. */
@@ -35,46 +36,43 @@ class ListWidgetProvider : AppWidgetProvider() {
 
             views.setInt(R.id.widget_root, "setBackgroundResource", colors.background)
             colors.setText(views, R.id.widget_title)
-            colors.setSub(views, R.id.widget_count)
+            colors.setSub(views, R.id.widget_status)
             colors.setSub(views, R.id.widget_empty)
             colors.setSub(views, R.id.widget_undo, "setColorFilter")
             colors.setAccent(views, R.id.widget_add)
 
-            val items = Prefs.loadItems(context)
-            var done = 0
-            for (i in 0 until items.length()) {
-                if (items.optJSONObject(i)?.optBoolean("done") == true) done++
-            }
+            val items = Prefs.loadItemList(context)
+            val left = items.count { !it.optBoolean("done") }
+            // Ignore undo entries for deleted or already unticked items.
+            val ticked = Prefs.loadUndoIds(context).firstNotNullOfOrNull { id ->
+                items.find { it.optString("id") == id && it.optBoolean("done") }
+            }?.optString("name")?.take(200)?.trimEnd { it.isHighSurrogate() }
             views.setTextViewText(
-                R.id.widget_count,
-                context.getString(R.string.widget_count, done, items.length())
+                R.id.widget_status,
+                when {
+                    ticked == null -> context.getString(R.string.widget_left, left)
+                    left == 0 -> context.getString(R.string.widget_ticked, ticked)
+                    else -> context.getString(R.string.widget_left_ticked, left, ticked)
+                }
             )
             views.setViewVisibility(
-                R.id.widget_count,
-                if (items.length() == 0) android.view.View.GONE
-                else android.view.View.VISIBLE
+                R.id.widget_status,
+                if (left == 0 && ticked == null) View.GONE else View.VISIBLE
             )
             views.setTextViewText(
                 R.id.widget_empty,
                 context.getString(
-                    if (items.length() > 0 && done == items.length())
-                        R.string.widget_all_done
-                    else
-                        R.string.widget_empty
+                    if (items.isEmpty()) R.string.widget_empty else R.string.widget_all_done
                 )
             )
-
-            // Ignore undo entries for deleted or already unticked items.
-            val undoable = Prefs.loadUndoIds(context).any { id ->
-                (0 until items.length()).any {
-                    items.optJSONObject(it)?.optString("id") == id &&
-                        items.optJSONObject(it)?.optBoolean("done") == true
-                }
-            }
             views.setViewVisibility(
-                R.id.widget_undo,
-                if (undoable) android.view.View.VISIBLE else android.view.View.GONE
+                R.id.widget_undo, if (ticked == null) View.GONE else View.VISIBLE
             )
+            if (ticked != null) {
+                views.setContentDescription(
+                    R.id.widget_undo, context.getString(R.string.widget_undo_item, ticked)
+                )
+            }
             val undoIntent = Intent(context, ListWidgetProvider::class.java).apply {
                 action = ACTION_UNDO
             }

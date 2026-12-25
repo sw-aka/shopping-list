@@ -37,7 +37,7 @@
                 android:ellipsize="end" />
 
             <TextView
-                android:id="@+id/widget_count"
+                android:id="@+id/widget_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textSize="12sp"
