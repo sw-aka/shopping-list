@@ -1,11 +1,18 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../models/app_state.dart';
 import '../models/shopping_item.dart';
 import '../theme.dart';
 
-EdgeInsets _aboveKeyboard(BuildContext context) => EdgeInsets.fromLTRB(
-    16, 0, 16, MediaQuery.viewInsetsOf(context).bottom + 16);
+EdgeInsets _sheetPadding(BuildContext context) => EdgeInsets.fromLTRB(
+    16,
+    0,
+    16,
+    16 +
+        max(MediaQuery.viewInsetsOf(context).bottom,
+            MediaQuery.viewPaddingOf(context).bottom));
 
 Future<void> showAddSheet(BuildContext context, AppState state) =>
     showModalBottomSheet<void>(
@@ -55,7 +62,7 @@ class _AddSheetState extends State<_AddSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SingleChildScrollView(
-      padding: _aboveKeyboard(context),
+      padding: _sheetPadding(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,7 +155,7 @@ class _EditSheetState extends State<_EditSheet> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return SingleChildScrollView(
-      padding: _aboveKeyboard(context),
+      padding: _sheetPadding(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -219,7 +226,7 @@ class _AppearanceSheet extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final large = MediaQuery.textScalerOf(context).scale(14) > 20;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+      padding: _sheetPadding(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
