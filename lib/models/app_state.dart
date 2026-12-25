@@ -18,77 +18,118 @@ class AppState extends ChangeNotifier {
   AppPalette get palette => appPalettes[paletteIndex % appPalettes.length];
 
   int _nextId = 0;
-  int _edits = 0;
 
   List<(ShoppingItem, int)> _lastRemoved = const [];
 
-  Future<void> load() async {
-    int edits;
-    List<ShoppingItem> loaded;
-    do {
-      edits = _edits;
-      loaded = ShoppingItem.listFromJsonString(await _store.loadList());
-      _undoIds = await _store.loadUndo();
-    } while (edits != _edits);
-    _items = [
-      ...loaded.where((i) => !i.done),
-      ...loaded.where((i) => i.done),
-    ];
-    final theme = await _store.loadTheme();
-    if (theme != null) {
-      themeMode = switch (theme['mode']) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
-      paletteIndex = (theme['palette'] as int? ?? 0) % appPalettes.length;
-      if (theme['widgetReady'] == false) _persistTheme();
+  static const _undoLimit = 3;
+  List<String> _undoIds = const [];
+
+  Future<void>? _loading;
+
+  final _pending = <VoidCallback>[];
+
+  Future<void> load() =>
+      _loading ??= _load().whenComplete(() => _loading = null);
+
+  Future<void> _load() async {
+    final before = (themeMode, paletteIndex);
+    try {
+      final list = await _store.loadList();
+      final undo = await _store.loadUndo();
+      final theme = await _store.loadTheme();
+      _items = _sorted(ShoppingItem.listFromJsonString(list));
+      _undoIds = undo;
+      if (theme != null && before == (themeMode, paletteIndex)) {
+        themeMode = switch (theme['mode']) {
+          'light' => ThemeMode.light,
+          'dark' => ThemeMode.dark,
+          _ => ThemeMode.system,
+        };
+        paletteIndex = (theme['palette'] as int? ?? 0) % appPalettes.length;
+        if (theme['widgetReady'] == false) _persistTheme();
+      }
+      for (final change in _pending) {
+        change();
+      }
+    } finally {
+      if (_pending.isNotEmpty) _persist();
+      _pending.clear();
+      notifyListeners();
+    }
+  }
+
+  void _edit(VoidCallback change) {
+    change();
+    if (_loading == null) {
+      _persist();
+    } else {
+      _pending.add(change);
     }
     notifyListeners();
   }
 
-  Future<void> _persist() {
-    _edits++;
-    return _store.saveList(ShoppingItem.listToJsonString(_items));
+  void _persist() {
+    _store.saveUndo(_undoIds);
+    _store.saveList(ShoppingItem.listToJsonString(_items));
   }
 
   String _newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${_nextId++}';
 
-  void _insertActive(List<ShoppingItem> list, ShoppingItem item, [int? at]) {
-    final activeCount = list.where((i) => !i.done).length;
-    list.insert((at ?? activeCount).clamp(0, activeCount), item);
-    _items = list;
-  }
+  static List<ShoppingItem> _sorted(List<ShoppingItem> list) => [
+        ...list.where((i) => !i.done),
+        ...list.where((i) => i.done),
+      ];
 
   List<String> add(String text) {
     final names = parseNames(text);
     if (names.isEmpty) return names;
-    for (final name in names) {
-      _insertActive([..._items], ShoppingItem(id: _newId(), name: name));
-    }
-    _persist();
-    notifyListeners();
+    final added = [
+      for (final name in names) ShoppingItem(id: _newId(), name: name)
+    ];
+    _edit(() => _items = [...active, ...added, ...done]);
     return names;
   }
 
   void toggle(String id) {
-    final index = _items.indexWhere((i) => i.id == id);
-    if (index < 0) return;
-    final list = [..._items];
-    final item = list.removeAt(index);
-    if (item.done) {
-      _insertActive(list, item.untick(), item.at);
-    } else {
-      _insertActive(list, item.tick(index));
-    }
-    _undoIds = [if (!item.done) id, ..._undoIds.where((i) => i != id)];
-    _store.saveUndo(_undoIds);
-    _persist();
-    notifyListeners();
+    final item = _items.where((i) => i.id == id).firstOrNull;
+    if (item == null) return;
+    final tick = !item.done;
+    _edit(() {
+      final index = _items.indexWhere((i) => i.id == id && i.done != tick);
+      if (index < 0) return;
+      tick ? _tick(index) : _untick(index);
+      _undoIds = [if (tick) id, ..._undoIds.where((i) => i != id)]
+          .take(_undoLimit)
+          .toList();
+    });
   }
 
-  List<String> _undoIds = const [];
+  void _tick(int index) {
+    final item = _items[index].tick(index);
+    _items = [...active.where((i) => i.id != item.id), item, ...done];
+  }
+
+  void _untick(int index) {
+    final active = this.active;
+    final item = _items[index];
+    final done = [...this.done]..removeWhere((i) => i.id == item.id);
+    var at = item.at;
+    if (at != null) {
+      for (var i = index - active.length - 1; i >= 0; i--) {
+        final later = done[i].at;
+        if (later == null) continue;
+        if (later < at!) {
+          at--;
+        } else {
+          done[i] = done[i].tick(later + 1);
+        }
+      }
+    }
+    active.insert(
+        (at ?? active.length).clamp(0, active.length), item.untick());
+    _items = [...active, ...done];
+  }
 
   String? get _lastTicked => _undoIds
       .where((id) => _items.any((i) => i.id == id && i.done))
@@ -106,49 +147,53 @@ class AppState extends ChangeNotifier {
   void rename(String id, String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
-    _items = [
-      for (final i in _items) i.id == id ? i.rename(trimmed) : i
-    ];
-    _persist();
-    notifyListeners();
+    _edit(() => _items = [
+          for (final i in _items) i.id == id ? i.rename(trimmed) : i
+        ]);
   }
 
-  void _removeWhere(bool Function(ShoppingItem) test) {
+  void _remove(Set<String> ids) {
     final removed = [
       for (final (index, item) in _items.indexed)
-        if (test(item)) (item, index)
+        if (ids.contains(item.id)) (item, index)
     ];
     if (removed.isEmpty) return;
     _lastRemoved = removed;
-    _items = [for (final i in _items) if (!test(i)) i];
-    _persist();
-    notifyListeners();
+    _edit(() => _items = [
+          for (final i in _items)
+            if (!ids.contains(i.id)) i
+        ]);
   }
 
-  void remove(String id) => _removeWhere((i) => i.id == id);
+  void remove(String id) => _remove({id});
+
+  void clearDone() => _remove({for (final i in done) i.id});
 
   void undoRemove() {
     if (_lastRemoved.isEmpty) return;
-    final list = [..._items];
-    for (final (item, index) in _lastRemoved) {
-      list.insert(index.clamp(0, list.length), item);
-    }
+    final removed = _lastRemoved;
     _lastRemoved = const [];
-    _items = list;
-    _persist();
-    notifyListeners();
+    _edit(() {
+      final list = [..._items];
+      for (final (item, index) in removed) {
+        if (list.any((i) => i.id == item.id)) continue;
+        list.insert(index.clamp(0, list.length), item);
+      }
+      _items = _sorted(list);
+    });
   }
 
-  /// [newIndex] is the destination after removal (onReorderItem semantics).
   void reorder(int oldIndex, int newIndex) {
-    final list = [..._items];
-    list.insert(newIndex, list.removeAt(oldIndex));
-    _items = list;
-    _persist();
-    notifyListeners();
+    final id = _items[oldIndex].id;
+    _edit(() {
+      final active = this.active;
+      final from = active.indexWhere((i) => i.id == id);
+      if (from < 0) return;
+      final item = active.removeAt(from);
+      active.insert(newIndex.clamp(0, active.length), item);
+      _items = [...active, ...done];
+    });
   }
-
-  void clearDone() => _removeWhere((i) => i.done);
 
   List<ShoppingItem> get active => [for (final i in _items) if (!i.done) i];
   List<ShoppingItem> get done => [for (final i in _items) if (i.done) i];
