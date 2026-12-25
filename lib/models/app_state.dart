@@ -29,7 +29,10 @@ class AppState extends ChangeNotifier {
       edits = _edits;
       loaded = ShoppingItem.listFromJsonString(await _store.loadList());
     } while (edits != _edits);
-    _items = loaded;
+    _items = [
+      ...loaded.where((i) => !i.done),
+      ...loaded.where((i) => i.done),
+    ];
     final theme = await _store.loadTheme();
     if (theme != null) {
       themeMode = switch (theme['mode']) {
@@ -56,12 +59,15 @@ class AppState extends ChangeNotifier {
     _items = list;
   }
 
-  void add(String name) {
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return;
-    _insertActive([..._items], ShoppingItem(id: _newId(), name: trimmed));
+  List<String> add(String text) {
+    final names = parseNames(text);
+    if (names.isEmpty) return names;
+    for (final name in names) {
+      _insertActive([..._items], ShoppingItem(id: _newId(), name: name));
+    }
     _persist();
     notifyListeners();
+    return names;
   }
 
   /// Ticked items go to the bottom. Unticked items rejoin the active section.
@@ -126,6 +132,9 @@ class AppState extends ChangeNotifier {
   }
 
   void clearDone() => _removeWhere((i) => i.done);
+
+  List<ShoppingItem> get active => [for (final i in _items) if (!i.done) i];
+  List<ShoppingItem> get done => [for (final i in _items) if (i.done) i];
 
   int get doneCount => _items.where((i) => i.done).length;
 

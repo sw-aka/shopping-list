@@ -38,8 +38,24 @@ class ShoppingItem {
       jsonEncode({'items': [for (final i in items) i.toJson()]});
 }
 
+const shareTitle = 'Shopping list';
+
+final _bullet = RegExp(r'^(?:[☐☑☒✓✔•●▪◦*\u2013-]|\[[ xX]?\]|\d{1,3}[.)])\s+');
+
+List<String> parseNames(String text) {
+  final lines = [for (final line in text.split(RegExp(r'[\r\n]+'))) line.trim()]
+    ..removeWhere((line) => line.isEmpty);
+  if (lines.length > 1 && lines.first == shareTitle) lines.removeAt(0);
+  return [
+    for (final line in lines)
+      if (line.replaceFirst(_bullet, '').trim() case final name
+          when name.isNotEmpty)
+        name
+  ];
+}
+
 /// Formats the list for sharing with checked and unchecked boxes.
-String shareText(List<ShoppingItem> items, {String title = 'Shopping list'}) {
+String shareText(List<ShoppingItem> items, {String title = shareTitle}) {
   final buffer = StringBuffer(title)..write('\n');
   for (final item in items) {
     buffer.write('\n${item.done ? '☑' : '☐'} ${item.name}');
