@@ -31,6 +31,9 @@ class Store {
   Future<void> pushUndo(String id) =>
       _channel.invokeMethod('pushUndo', {'id': id});
 
+  Future<void> share(String text) =>
+      _channel.invokeMethod('share', {'text': text});
+
   /// Returns and clears a pending launch_action intent extra.
   Future<String?> takeLaunchAction() async =>
       await _channel.invokeMethod<String>('takeLaunchAction');

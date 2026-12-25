@@ -72,6 +72,14 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
 
+                "share" -> {
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text"))
+                    startActivity(Intent.createChooser(send, null))
+                    result.success(null)
+                }
+
                 "takeLaunchAction" -> {
                     result.success(pendingLaunchAction)
                     pendingLaunchAction = null

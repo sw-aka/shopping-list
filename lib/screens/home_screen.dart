@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../models/app_state.dart';
 import '../models/shopping_item.dart';
@@ -60,9 +59,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _remove(item);
   }
 
-  void _share() {
-    SharePlus.instance.share(ShareParams(text: shareText(state.items)));
-  }
+  void _share() => Store().share(shareText(state.items));
 
   void _remove(ShoppingItem item) {
     state.remove(item.id);
