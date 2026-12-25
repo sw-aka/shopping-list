@@ -35,7 +35,7 @@ class _AddSheet extends StatefulWidget {
 class _AddSheetState extends State<_AddSheet> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
-  String _added = '';
+  String? _added;
 
   void _submit() {
     final names = widget.state.add(_controller.text);
@@ -95,10 +95,10 @@ class _AddSheetState extends State<_AddSheet> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Semantics(
-              liveRegion: true,
+              liveRegion: _added != null,
               child: Text(
-                _added,
-                maxLines: 1,
+                _added ?? 'Paste a list to add one item per line.',
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
