@@ -13,6 +13,23 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import org.json.JSONObject
 
+private const val SHARE_TITLE = "Shopping list"
+
+private const val SPACE = "\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+private val EDGES = Regex("^[$SPACE\u0085]+|[$SPACE\u0085]+$")
+private val BULLET =
+    Regex("^(?:[☐☑☒✓✔•●▪◦*\u2013\\-]|\\[[ xX]?\\]|[0-9]{1,3}[.)])[$SPACE]+")
+
+internal fun parseNames(text: String): List<String> {
+    val lines = text.split(Regex("[\r\n]+"))
+        .map { it.replace(EDGES, "") }
+        .filter { it.isNotEmpty() }
+    val names = if (lines.size > 1 && lines[0] == SHARE_TITLE) lines.drop(1) else lines
+    return names
+        .map { it.replaceFirst(BULLET, "").replace(EDGES, "") }
+        .filter { it.isNotEmpty() }
+}
+
 /** Native add field over the home screen. Writes to the shared store. */
 class QuickAddActivity : Activity() {
 
@@ -77,20 +94,25 @@ class QuickAddActivity : Activity() {
     }
 
     private fun submit() {
-        val name = input.text.toString().trim()
-        if (name.isEmpty()) return
+        val names = parseNames(input.text.toString())
+        if (names.isEmpty()) return
         val items = Prefs.loadItemList(this)
-        Prefs.insertActive(
-            items,
-            JSONObject()
-                .put("id", newId())
-                .put("name", name)
-                .put("done", false)
-        )
+        for (name in names) {
+            Prefs.insertActive(
+                items,
+                JSONObject()
+                    .put("id", newId())
+                    .put("name", name)
+                    .put("done", false)
+            )
+        }
         Prefs.saveItems(this, items)
         ListWidgetProvider.refreshAll(this)
         input.setText("")
-        input.announceForAccessibility(getString(R.string.widget_added, name))
+        input.announceForAccessibility(
+            if (names.size == 1) getString(R.string.widget_added, names[0])
+            else getString(R.string.widget_added_many, names.size)
+        )
     }
 
     // The w marker after the timestamp separates widget ids from Flutter ids.

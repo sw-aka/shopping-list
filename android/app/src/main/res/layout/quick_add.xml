@@ -20,6 +20,7 @@
         android:inputType="textCapSentences"
         android:imeOptions="actionDone|flagNoExtractUi"
         android:maxLines="1"
+        android:maxLength="100000"
         android:textSize="16sp"
         android:minHeight="48dp"
         android:background="@null"
