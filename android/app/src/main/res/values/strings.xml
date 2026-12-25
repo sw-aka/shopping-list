@@ -10,6 +10,7 @@
     <string name="widget_tick">Tick off %1$s</string>
     <string name="widget_count">%1$d of %2$d done</string>
     <string name="widget_added">Added %1$s</string>
+    <string name="widget_preview_count">0 of 3 done</string>
     <string name="widget_preview_1">Milk</string>
     <string name="widget_preview_2">Eggs</string>
     <string name="widget_preview_3">Bread</string>

@@ -47,11 +47,12 @@ class ListWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(
                 R.id.widget_count,
-                if (items.length() == 0) "" else "$done/${items.length()}"
-            )
-            views.setContentDescription(
-                R.id.widget_count,
                 context.getString(R.string.widget_count, done, items.length())
+            )
+            views.setViewVisibility(
+                R.id.widget_count,
+                if (items.length() == 0) android.view.View.GONE
+                else android.view.View.VISIBLE
             )
             views.setTextViewText(
                 R.id.widget_empty,
