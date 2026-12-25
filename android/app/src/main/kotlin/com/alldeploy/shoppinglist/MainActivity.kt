@@ -21,12 +21,10 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             val prefs = Prefs.get(this)
             when (call.method) {
-                "loadList" -> result.success(prefs.getString(Prefs.KEY_LIST, null))
+                "loadList" -> result.success(Prefs.toJson(Prefs.loadItemList(this)))
 
                 "saveList" -> {
-                    prefs.edit()
-                        .putString(Prefs.KEY_LIST, call.argument<String>("json"))
-                        .apply()
+                    Prefs.saveList(this, call.argument<String>("json"))
                     ListWidgetProvider.refreshAll(this)
                     result.success(null)
                 }

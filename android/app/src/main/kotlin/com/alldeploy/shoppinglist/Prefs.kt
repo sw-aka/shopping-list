@@ -4,12 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /** SharedPreferences used by Flutter and the home-screen widget. */
 object Prefs {
     private const val FILE = "shopping_list_store"
 
     const val KEY_LIST = "list_json"
+    const val KEY_LIST_UNREADABLE = "list_json_unreadable"
     const val KEY_THEME_MODE = "theme_mode"
     const val KEY_THEME_PALETTE = "theme_palette"
     const val KEY_THEME_ACCENT = "theme_accent"
@@ -36,15 +38,36 @@ object Prefs {
     fun loadItems(context: Context): JSONArray {
         val raw = get(context).getString(KEY_LIST, null) ?: return JSONArray()
         return try {
-            JSONObject(raw).optJSONArray("items") ?: JSONArray()
+            itemsOf(JSONTokener(raw).nextValue()) ?: JSONArray()
         } catch (_: Exception) {
             JSONArray()
         }
     }
 
+    private fun itemsOf(value: Any?): JSONArray? =
+        value as? JSONArray ?: (value as? JSONObject)?.optJSONArray("items")
+
+    private fun isIntact(raw: String): Boolean = try {
+        val tokener = JSONTokener(raw)
+        val items = itemsOf(tokener.nextValue())
+        items != null && !tokener.more() && (0 until items.length()).all {
+            val item = items.optJSONObject(it)
+            val id = item?.opt("id")
+            id is String && id.isNotEmpty() && item.opt("name") is String &&
+                toJson(listOf(item)) != null
+        }
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun text(item: JSONObject, key: String) =
+        if (item.isNull(key)) "" else item.optString(key)
+
     fun loadItemList(context: Context): MutableList<JSONObject> {
         val items = loadItems(context)
         return (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+            .filter { text(it, "id").isNotEmpty() && toJson(listOf(it)) != null }
+            .onEach { it.put("id", text(it, "id")).put("name", text(it, "name")) }
             .sortedBy { it.optBoolean("done") }.toMutableList()
     }
 
@@ -61,9 +84,21 @@ object Prefs {
         insertActive(list, item, (item.remove("at") as? Number)?.toInt())
     }
 
-    fun saveItems(context: Context, items: List<JSONObject>) {
-        val json = JSONObject().put("items", JSONArray(items)).toString()
-        get(context).edit().putString(KEY_LIST, json).apply()
+    fun toJson(items: List<JSONObject>): String? =
+        JSONObject().put("items", JSONArray(items)).toString()
+
+    fun saveItems(context: Context, items: List<JSONObject>) =
+        saveList(context, toJson(items))
+
+    fun saveList(context: Context, json: String?) {
+        val prefs = get(context)
+        val edit = prefs.edit().putString(KEY_LIST, json)
+        val old = prefs.getString(KEY_LIST, null).orEmpty()
+        val kept = prefs.getString(KEY_LIST_UNREADABLE, null).orEmpty()
+        if (old.length > kept.length && !isIntact(old)) {
+            edit.putString(KEY_LIST_UNREADABLE, old)
+        }
+        edit.apply()
     }
 
     /** Undo ids are stored most recent first. */
