@@ -39,9 +39,17 @@ object Prefs {
             .sortedBy { it.optBoolean("done") }.toMutableList()
     }
 
-    fun insertActive(list: MutableList<JSONObject>, item: JSONObject) {
-        val firstDone = list.indexOfFirst { it.optBoolean("done") }
-        list.add(if (firstDone < 0) list.size else firstDone, item)
+    fun insertActive(list: MutableList<JSONObject>, item: JSONObject, at: Int? = null) {
+        val activeCount = list.count { !it.optBoolean("done") }
+        list.add((at ?: activeCount).coerceIn(0, activeCount), item)
+    }
+
+    fun tick(list: MutableList<JSONObject>, index: Int) =
+        insertActive(list, list.removeAt(index).put("done", true).put("at", index))
+
+    fun untick(list: MutableList<JSONObject>, index: Int) {
+        val item = list.removeAt(index).put("done", false)
+        insertActive(list, item, (item.remove("at") as? Number)?.toInt())
     }
 
     fun saveItems(context: Context, items: List<JSONObject>) {

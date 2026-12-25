@@ -1,21 +1,30 @@
 import 'dart:convert';
 
 class ShoppingItem {
-  ShoppingItem({required this.id, required this.name, this.done = false});
+  ShoppingItem({required this.id, required this.name, this.done = false, this.at});
 
   final String id;
   final String name;
   final bool done;
 
-  ShoppingItem copyWith({String? name, bool? done}) =>
-      ShoppingItem(id: id, name: name ?? this.name, done: done ?? this.done);
+  final int? at;
 
-  Map<String, Object?> toJson() => {'id': id, 'name': name, 'done': done};
+  ShoppingItem rename(String name) =>
+      ShoppingItem(id: id, name: name, done: done, at: at);
+
+  ShoppingItem tick(int at) =>
+      ShoppingItem(id: id, name: name, done: true, at: at);
+
+  ShoppingItem untick() => ShoppingItem(id: id, name: name);
+
+  Map<String, Object?> toJson() =>
+      {'id': id, 'name': name, 'done': done, 'at': ?at};
 
   factory ShoppingItem.fromJson(Map<String, Object?> json) => ShoppingItem(
         id: json['id']?.toString() ?? '',
         name: json['name']?.toString() ?? '',
         done: json['done'] == true,
+        at: switch (json['at']) { final int at => at, _ => null },
       );
 
   static List<ShoppingItem> listFromJsonString(String? source) {

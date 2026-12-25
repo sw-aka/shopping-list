@@ -67,8 +67,10 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
 
-                "pushUndo" -> {
-                    call.argument<String>("id")?.let { Prefs.pushUndoId(this, it) }
+                "loadUndo" -> result.success(Prefs.loadUndoIds(this))
+
+                "saveUndo" -> {
+                    Prefs.saveUndoIds(this, call.argument<List<String>>("ids").orEmpty())
                     result.success(null)
                 }
 

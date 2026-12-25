@@ -158,9 +158,8 @@ class ListWidgetProvider : AppWidgetProvider() {
         when (op) {
             // Ticked items leave the widget and enter the undo history.
             OP_TOGGLE -> {
-                val item = list.removeAt(index)
-                item.put("done", true)
-                list.add(item)
+                if (list[index].optBoolean("done")) return
+                Prefs.tick(list, index)
                 Prefs.pushUndoId(context, itemId)
             }
             else -> return
@@ -179,9 +178,7 @@ class ListWidgetProvider : AppWidgetProvider() {
                 it.optString("id") == id && it.optBoolean("done")
             }
             if (index < 0) continue
-            val item = list.removeAt(index)
-            item.put("done", false)
-            Prefs.insertActive(list, item)
+            Prefs.untick(list, index)
             Prefs.saveItems(context, list)
             break
         }

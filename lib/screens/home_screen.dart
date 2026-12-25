@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 
 import '../models/app_state.dart';
 import '../models/shopping_item.dart';
@@ -81,8 +83,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ..showSnackBar(SnackBar(
         content: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
         width: min(MediaQuery.sizeOf(context).width - 32, 608),
-        duration: const Duration(seconds: 6),
-        persist: MediaQuery.accessibleNavigationOf(context),
+        duration: Duration(
+            seconds: MediaQuery.accessibleNavigationOf(context) ? 60 : 6),
+        persist: false,
         action: SnackBarAction(label: 'Undo', onPressed: _undoRemove),
       ));
   }
@@ -92,12 +95,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     state.undoRemove();
   }
 
+  void _undoTick() {
+    _moves.capture();
+    final name = state.undoTick();
+    if (name == null) return;
+    SemanticsService.sendAnnouncement(
+        View.of(context), 'Unticked $name', Directionality.of(context));
+  }
+
   Widget _row(ShoppingItem item, {int? dragIndex}) => ItemRow(
         key: ValueKey(item.id),
         item: item,
         moves: _moves,
         dragIndex: dragIndex,
         onToggle: () {
+          HapticFeedback.selectionClick();
           _moves.capture();
           state.toggle(item.id);
         },
@@ -175,6 +187,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             actionsPadding: EdgeInsets.symmetric(horizontal: margin),
             actions: [
+              if (state.canUndoTick)
+                IconButton(
+                  icon: const Icon(Icons.undo),
+                  tooltip: 'Undo last tick',
+                  onPressed: _undoTick,
+                ),
               IconButton(
                 icon: const Icon(Icons.share_outlined),
                 tooltip: 'Share list',

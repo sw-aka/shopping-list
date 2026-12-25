@@ -27,9 +27,11 @@ class Store {
         'accentDark': accentDarkArgb,
       });
 
-  /// Adds a tick to the widget's undo history.
-  Future<void> pushUndo(String id) =>
-      _channel.invokeMethod('pushUndo', {'id': id});
+  Future<List<String>> loadUndo() async =>
+      await _channel.invokeListMethod<String>('loadUndo') ?? const [];
+
+  Future<void> saveUndo(List<String> ids) =>
+      _channel.invokeMethod('saveUndo', {'ids': ids});
 
   Future<void> share(String text) =>
       _channel.invokeMethod('share', {'text': text});
