@@ -133,24 +133,21 @@ class ListWidgetProvider : AppWidgetProvider() {
             val addIntent = Intent(context, QuickAddActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
-            views.setOnClickPendingIntent(
-                R.id.widget_add,
-                PendingIntent.getActivity(
-                    context, 1, addIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
+            val add = PendingIntent.getActivity(
+                context, 1, addIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            views.setOnClickPendingIntent(R.id.widget_add, add)
 
             val openIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
-            views.setOnClickPendingIntent(
-                R.id.widget_header,
-                PendingIntent.getActivity(
-                    context, 2, openIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
+            val open = PendingIntent.getActivity(
+                context, 2, openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            views.setOnClickPendingIntent(R.id.widget_header, open)
+            views.setOnClickPendingIntent(R.id.widget_empty, if (items.isEmpty()) add else open)
 
             manager.updateAppWidget(widgetId, views)
             return sendRows
