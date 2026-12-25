@@ -79,14 +79,14 @@ class _AddSheetState extends State<_AddSheet> {
                   keyboardType: TextInputType.text,
                   textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.done,
-                  decoration: const InputDecoration(hintText: 'Add an item'),
+                  decoration: const InputDecoration(hintText: 'Add item'),
                   onEditingComplete: _submit,
                 ),
               ),
               const SizedBox(width: 12),
               IconButton.filled(
                 icon: const Icon(Icons.add),
-                tooltip: 'Add',
+                tooltip: 'Add item',
                 onPressed: _submit,
               ),
             ],
@@ -168,7 +168,7 @@ class _EditSheetState extends State<_EditSheet> {
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(
-              labelText: 'Item',
+              labelText: 'Edit item',
               border: UnderlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide.none,

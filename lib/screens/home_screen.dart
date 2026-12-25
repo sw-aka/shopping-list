@@ -251,7 +251,11 @@ class _DoneHeader extends StatelessWidget {
               ),
             ),
           ),
-          TextButton(onPressed: onClear, child: const Text('Remove all')),
+          TextButton(
+            onPressed: onClear,
+            child: const Text('Remove all',
+                semanticsLabel: 'Remove all done items'),
+          ),
         ],
       ),
     );
