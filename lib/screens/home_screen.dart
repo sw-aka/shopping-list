@@ -31,7 +31,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkLaunchAction());
   }
 
   @override
@@ -44,13 +43,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
     if (lifecycleState == AppLifecycleState.resumed) {
       // The widget may have edited the list while we were backgrounded.
-      state.load().then((_) => _checkLaunchAction());
+      state.load();
     }
-  }
-
-  Future<void> _checkLaunchAction() async {
-    final action = await Store().takeLaunchAction();
-    if (action == 'add' && mounted) _add();
   }
 
   void _add() => showAddSheet(context, state);

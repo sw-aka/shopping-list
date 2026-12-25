@@ -7,22 +7,8 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
 
-    companion object {
-        const val EXTRA_LAUNCH_ACTION = "launch_action"
-    }
-
-    private var pendingLaunchAction: String? = null
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        intent.getStringExtra(EXTRA_LAUNCH_ACTION)?.let { pendingLaunchAction = it }
-    }
-
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        pendingLaunchAction =
-            intent?.getStringExtra(EXTRA_LAUNCH_ACTION) ?: pendingLaunchAction
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -80,11 +66,6 @@ class MainActivity : FlutterActivity() {
                         .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text"))
                     startActivity(Intent.createChooser(send, null))
                     result.success(null)
-                }
-
-                "takeLaunchAction" -> {
-                    result.success(pendingLaunchAction)
-                    pendingLaunchAction = null
                 }
 
                 else -> result.notImplemented()
