@@ -18,12 +18,18 @@ class AppState extends ChangeNotifier {
   AppPalette get palette => appPalettes[paletteIndex % appPalettes.length];
 
   int _nextId = 0;
+  int _edits = 0;
 
-  /// Kept for the remove snackbar's undo action.
-  (ShoppingItem, int)? _lastRemoved;
+  List<(ShoppingItem, int)> _lastRemoved = const [];
 
   Future<void> load() async {
-    _items = ShoppingItem.listFromJsonString(await _store.loadList());
+    int edits;
+    List<ShoppingItem> loaded;
+    do {
+      edits = _edits;
+      loaded = ShoppingItem.listFromJsonString(await _store.loadList());
+    } while (edits != _edits);
+    _items = loaded;
     final theme = await _store.loadTheme();
     if (theme != null) {
       themeMode = switch (theme['mode']) {
@@ -36,8 +42,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _persist() =>
-      _store.saveList(ShoppingItem.listToJsonString(_items));
+  Future<void> _persist() {
+    _edits++;
+    return _store.saveList(ShoppingItem.listToJsonString(_items));
+  }
 
   String _newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${_nextId++}';
@@ -82,21 +90,28 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void remove(String id) {
-    final index = _items.indexWhere((i) => i.id == id);
-    if (index < 0) return;
-    _lastRemoved = (_items[index], index);
-    _items = [..._items]..removeAt(index);
+  void _removeWhere(bool Function(ShoppingItem) test) {
+    final removed = [
+      for (final (index, item) in _items.indexed)
+        if (test(item)) (item, index)
+    ];
+    if (removed.isEmpty) return;
+    _lastRemoved = removed;
+    _items = [for (final i in _items) if (!test(i)) i];
     _persist();
     notifyListeners();
   }
 
+  void remove(String id) => _removeWhere((i) => i.id == id);
+
   void undoRemove() {
-    final removed = _lastRemoved;
-    if (removed == null) return;
-    _lastRemoved = null;
-    final index = removed.$2.clamp(0, _items.length);
-    _items = [..._items]..insert(index, removed.$1);
+    if (_lastRemoved.isEmpty) return;
+    final list = [..._items];
+    for (final (item, index) in _lastRemoved) {
+      list.insert(index.clamp(0, list.length), item);
+    }
+    _lastRemoved = const [];
+    _items = list;
     _persist();
     notifyListeners();
   }
@@ -110,11 +125,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clearDone() {
-    _items = [for (final i in _items) if (!i.done) i];
-    _persist();
-    notifyListeners();
-  }
+  void clearDone() => _removeWhere((i) => i.done);
 
   int get doneCount => _items.where((i) => i.done).length;
 
