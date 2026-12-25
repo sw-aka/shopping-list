@@ -1,21 +1,24 @@
-A small shopping list that works fully offline. It asks for no Android permissions and has no accounts, ads or tracking. The app never sends your list anywhere unless you share it.
-
-<b>The list</b>
-<ul>
-<li>Add, tick, reorder and remove items.</li>
-<li>Restore a removed item with undo.</li>
-<li>Share the list as text, with ticked and unticked boxes.</li>
-</ul>
+Keep one shopping list on your phone. Tick items off and add new ones from the home-screen widget, without opening the app. It works offline, needs no account and asks for no Android permissions. The app never sends your list anywhere unless you share it. There are no ads and no tracking.
 
 <b>Home-screen widget</b>
 <ul>
-<li>Resizable widget that shows the list on the home screen.</li>
-<li>Tick an item to hide it. The header can undo up to three recent ticks.</li>
+<li>Resizable widget that shows the list on the home screen and follows dark mode.</li>
+<li>Tick an item to hide it. The arrow at the top brings back up to three recent ticks.</li>
 <li>The plus button opens a small add field over the home screen, without opening the app.</li>
+<li>On Android 7.1 or later, touch and hold the app icon to add an item.</li>
+</ul>
+
+<b>The list</b>
+<ul>
+<li>Add, tick, edit, reorder and remove items.</li>
+<li>Paste a list to add one item per line.</li>
+<li>Ticked items move to a Done section.</li>
+<li>Undo ticks and removals.</li>
+<li>Share the list as text, with ticked and unticked boxes.</li>
 </ul>
 
 <b>Appearance</b>
 <ul>
-<li>Six colour palettes.</li>
-<li>Light, dark or system mode.</li>
+<li>Six colours.</li>
+<li>Light, dark or the same as your phone.</li>
 </ul>
