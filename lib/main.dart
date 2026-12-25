@@ -5,10 +5,10 @@ import 'screens/home_screen.dart';
 import 'services/store.dart';
 import 'theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState(Store());
-  state.load();
+  await state.load();
   runApp(ShoppingListApp(state: state));
 }
 
