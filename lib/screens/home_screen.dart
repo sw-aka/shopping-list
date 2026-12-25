@@ -296,7 +296,14 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Tap an item to tick it off, hold it to edit, '
-              'swipe left to remove it.',
+              'swipe it left to remove it.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'You can also add the widget to your home screen.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: scheme.onSurfaceVariant),
