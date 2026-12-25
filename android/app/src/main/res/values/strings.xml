@@ -7,5 +7,7 @@
     <string name="widget_all_done">All ticked off, nice work</string>
     <string name="widget_undo">Undo last tick</string>
     <string name="widget_add">Add item</string>
-    <string name="widget_toggle">Toggle item</string>
+    <string name="widget_tick">Tick off %1$s</string>
+    <string name="widget_count">%1$d of %2$d done</string>
+    <string name="widget_added">Added %1$s</string>
 </resources>

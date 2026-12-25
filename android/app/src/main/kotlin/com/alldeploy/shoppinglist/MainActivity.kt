@@ -44,6 +44,9 @@ class MainActivity : FlutterActivity() {
                     mapOf(
                         "mode" to Prefs.themeMode(this),
                         "palette" to prefs.getInt(Prefs.KEY_THEME_PALETTE, 0),
+                        "widgetReady" to
+                            (!prefs.contains(Prefs.KEY_THEME_ACCENT) ||
+                                prefs.contains(Prefs.KEY_THEME_ACCENT_DARK)),
                     )
                 )
 
@@ -54,6 +57,10 @@ class MainActivity : FlutterActivity() {
                         .putInt(
                             Prefs.KEY_THEME_ACCENT,
                             (call.argument<Number>("accent") ?: Prefs.DEFAULT_ACCENT).toInt()
+                        )
+                        .putInt(
+                            Prefs.KEY_THEME_ACCENT_DARK,
+                            (call.argument<Number>("accentDark") ?: Prefs.DEFAULT_ACCENT_DARK).toInt()
                         )
                         .apply()
                     ListWidgetProvider.refreshAll(this)

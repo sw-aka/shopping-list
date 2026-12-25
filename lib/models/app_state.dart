@@ -41,6 +41,7 @@ class AppState extends ChangeNotifier {
         _ => ThemeMode.system,
       };
       paletteIndex = (theme['palette'] as int? ?? 0) % appPalettes.length;
+      if (theme['widgetReady'] == false) _persistTheme();
     }
     notifyListeners();
   }
@@ -151,8 +152,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _persistTheme() {
-    final accent =
-        ColorScheme.fromSeed(seedColor: palette.seed).primary.toARGB32();
+    int accent(Brightness brightness) =>
+        ColorScheme.fromSeed(seedColor: palette.seed, brightness: brightness)
+            .primary
+            .toARGB32();
     return _store.saveTheme(
       mode: switch (themeMode) {
         ThemeMode.light => 'light',
@@ -160,7 +163,8 @@ class AppState extends ChangeNotifier {
         ThemeMode.system => 'system',
       },
       palette: paletteIndex,
-      accentArgb: accent,
+      accentArgb: accent(Brightness.light),
+      accentDarkArgb: accent(Brightness.dark),
     );
   }
 }

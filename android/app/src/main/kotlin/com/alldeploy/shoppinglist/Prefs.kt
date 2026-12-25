@@ -13,11 +13,13 @@ object Prefs {
     const val KEY_THEME_MODE = "theme_mode"
     const val KEY_THEME_PALETTE = "theme_palette"
     const val KEY_THEME_ACCENT = "theme_accent"
+    const val KEY_THEME_ACCENT_DARK = "theme_accent_dark"
     const val KEY_UNDO = "undo_ids"
 
     const val UNDO_LIMIT = 3
 
-    const val DEFAULT_ACCENT = 0xFF2E7D5B.toInt() // mint, matches Flutter default
+    const val DEFAULT_ACCENT = 0xFF226A4C.toInt()
+    const val DEFAULT_ACCENT_DARK = 0xFF8ED5B0.toInt()
 
     fun get(context: Context): SharedPreferences =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -71,8 +73,14 @@ object Prefs {
         saveUndoIds(context, ids)
     }
 
-    fun accent(context: Context): Int =
-        get(context).getInt(KEY_THEME_ACCENT, DEFAULT_ACCENT)
+    fun accent(context: Context, dark: Boolean): Int {
+        val prefs = get(context)
+        if (!prefs.contains(KEY_THEME_ACCENT)) {
+            return if (dark) DEFAULT_ACCENT_DARK else DEFAULT_ACCENT
+        }
+        val light = prefs.getInt(KEY_THEME_ACCENT, DEFAULT_ACCENT)
+        return if (dark) prefs.getInt(KEY_THEME_ACCENT_DARK, light) else light
+    }
 
     /** Stored theme mode: system, light, or dark. */
     fun themeMode(context: Context): String =

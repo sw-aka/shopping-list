@@ -4,8 +4,11 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@drawable/widget_bg_light"
-    android:padding="12dp">
+    android:background="@drawable/widget_bg"
+    android:paddingStart="12dp"
+    android:paddingEnd="8dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="8dp">
 
     <LinearLayout
         android:id="@+id/widget_header"
@@ -15,7 +18,7 @@
         android:gravity="center_vertical"
         android:paddingStart="4dp"
         android:paddingEnd="0dp"
-        android:paddingBottom="8dp">
+        android:minHeight="48dp">
 
         <TextView
             android:id="@+id/widget_title"
@@ -38,17 +41,17 @@
 
         <ImageView
             android:id="@+id/widget_undo"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:padding="7dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="13dp"
             android:src="@drawable/ic_undo"
             android:contentDescription="@string/widget_undo" />
 
         <ImageView
             android:id="@+id/widget_add"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:padding="6dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
             android:src="@drawable/ic_add"
             android:contentDescription="@string/widget_add" />
     </LinearLayout>

@@ -15,13 +15,17 @@ class Store {
   Future<Map<Object?, Object?>?> loadTheme() async =>
       await _channel.invokeMethod<Map<Object?, Object?>>('loadTheme');
 
-  /// [accentArgb] lets the widget match the in-app palette.
   Future<void> saveTheme(
           {required String mode,
           required int palette,
-          required int accentArgb}) =>
-      _channel.invokeMethod('saveTheme',
-          {'mode': mode, 'palette': palette, 'accent': accentArgb});
+          required int accentArgb,
+          required int accentDarkArgb}) =>
+      _channel.invokeMethod('saveTheme', {
+        'mode': mode,
+        'palette': palette,
+        'accent': accentArgb,
+        'accentDark': accentDarkArgb,
+      });
 
   /// Adds a tick to the widget's undo history.
   Future<void> pushUndo(String id) =>

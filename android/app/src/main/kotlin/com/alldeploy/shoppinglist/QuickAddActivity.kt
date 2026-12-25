@@ -33,21 +33,16 @@ class QuickAddActivity : Activity() {
 
         setContentView(R.layout.quick_add)
 
-        val dark = ListWidgetProvider.darkMode(this)
-        val accent = Prefs.accent(this)
-        val textColor = if (dark) 0xFFECECEC.toInt() else 0xFF1B1B1B.toInt()
-        val hintColor = if (dark) 0xFF9E9E9E.toInt() else 0xFF757575.toInt()
-
-        findViewById<LinearLayout>(R.id.quick_add_bar).setBackgroundResource(
-            if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light
-        )
+        val colors = WidgetColors(this)
+        findViewById<LinearLayout>(R.id.quick_add_bar)
+            .setBackgroundResource(colors.background)
         findViewById<ImageButton>(R.id.quick_add_submit).apply {
-            setColorFilter(accent)
+            setColorFilter(colors.accent)
             setOnClickListener { submit() }
         }
         input = findViewById(R.id.quick_add_input)
-        input.setTextColor(textColor)
-        input.setHintTextColor(hintColor)
+        input.setTextColor(colors.text)
+        input.setHintTextColor(colors.sub)
         input.setOnEditorActionListener { _, actionId, event ->
             when {
                 actionId == EditorInfo.IME_ACTION_DONE -> {
@@ -76,6 +71,11 @@ class QuickAddActivity : Activity() {
         }
     }
 
+    override fun onPause() {
+        if (!isChangingConfigurations) submit()
+        super.onPause()
+    }
+
     private fun submit() {
         val name = input.text.toString().trim()
         if (name.isEmpty()) return
@@ -90,6 +90,7 @@ class QuickAddActivity : Activity() {
         Prefs.saveItems(this, items)
         ListWidgetProvider.refreshAll(this)
         input.setText("")
+        input.announceForAccessibility(getString(R.string.widget_added, name))
     }
 
     // The w marker after the timestamp separates widget ids from Flutter ids.

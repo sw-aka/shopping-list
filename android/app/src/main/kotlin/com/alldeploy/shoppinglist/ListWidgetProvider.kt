@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.widget.RemoteViews
 
@@ -26,32 +25,20 @@ class ListWidgetProvider : AppWidgetProvider() {
                 ComponentName(context, ListWidgetProvider::class.java)
             )
             if (ids.isEmpty()) return
-            manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
             for (id in ids) render(context, manager, id)
-        }
-
-        fun darkMode(context: Context): Boolean = when (Prefs.themeMode(context)) {
-            "dark" -> true
-            "light" -> false
-            else -> (context.resources.configuration.uiMode and
-                Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
         }
 
         fun render(context: Context, manager: AppWidgetManager, widgetId: Int) {
-            val dark = darkMode(context)
-            val accent = Prefs.accent(context)
+            val colors = WidgetColors(context)
             val views = RemoteViews(context.packageName, R.layout.widget_root)
 
-            views.setInt(
-                R.id.widget_root, "setBackgroundResource",
-                if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light
-            )
-            val textColor = if (dark) 0xFFECECEC.toInt() else 0xFF1B1B1B.toInt()
-            val subColor = if (dark) 0xFF9E9E9E.toInt() else 0xFF757575.toInt()
-            views.setTextColor(R.id.widget_title, textColor)
-            views.setTextColor(R.id.widget_count, subColor)
-            views.setTextColor(R.id.widget_empty, subColor)
-            views.setInt(R.id.widget_add, "setColorFilter", accent)
+            views.setInt(R.id.widget_root, "setBackgroundResource", colors.background)
+            colors.setText(views, R.id.widget_title)
+            colors.setSub(views, R.id.widget_count)
+            colors.setSub(views, R.id.widget_empty)
+            colors.setSub(views, R.id.widget_undo, "setColorFilter")
+            colors.setAccent(views, R.id.widget_add)
 
             val items = Prefs.loadItems(context)
             var done = 0
@@ -61,6 +48,10 @@ class ListWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(
                 R.id.widget_count,
                 if (items.length() == 0) "" else "$done/${items.length()}"
+            )
+            views.setContentDescription(
+                R.id.widget_count,
+                context.getString(R.string.widget_count, done, items.length())
             )
             views.setTextViewText(
                 R.id.widget_empty,
@@ -83,7 +74,6 @@ class ListWidgetProvider : AppWidgetProvider() {
                 R.id.widget_undo,
                 if (undoable) android.view.View.VISIBLE else android.view.View.GONE
             )
-            views.setInt(R.id.widget_undo, "setColorFilter", subColor)
             val undoIntent = Intent(context, ListWidgetProvider::class.java).apply {
                 action = ACTION_UNDO
             }
