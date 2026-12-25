@@ -19,7 +19,8 @@ class AppState extends ChangeNotifier {
 
   int _nextId = 0;
 
-  List<(ShoppingItem, int)> _lastRemoved = const [];
+  Set<String> _lastRemoved = const {};
+  List<ShoppingItem>? _beforeRemove;
 
   static const _undoLimit = 3;
   List<String> _undoIds = const [];
@@ -152,17 +153,34 @@ class AppState extends ChangeNotifier {
         ]);
   }
 
+  static List<ShoppingItem> _unticked(List<ShoppingItem> list) {
+    final all = [...list.where((i) => !i.done)];
+    for (final item in list.where((i) => i.done)) {
+      all.insert((item.at ?? all.length).clamp(0, all.length), item);
+    }
+    return all;
+  }
+
+  static List<ShoppingItem> _ticked(
+      List<ShoppingItem> all, List<ShoppingItem> done) {
+    final active = [...all];
+    final ticked = [...done];
+    for (var i = done.length - 1; i >= 0; i--) {
+      final at = active.indexOf(done[i]);
+      active.removeAt(at);
+      if (done[i].at != null) ticked[i] = done[i].tick(at);
+    }
+    return [...active, ...ticked];
+  }
+
   void _remove(Set<String> ids) {
-    final removed = [
-      for (final (index, item) in _items.indexed)
-        if (ids.contains(item.id)) (item, index)
-    ];
-    if (removed.isEmpty) return;
-    _lastRemoved = removed;
-    _edit(() => _items = [
-          for (final i in _items)
-            if (!ids.contains(i.id)) i
-        ]);
+    if (!_items.any((i) => ids.contains(i.id))) return;
+    _lastRemoved = ids;
+    _beforeRemove = _items;
+    _edit(() => _items = _ticked(
+          _unticked(_items)..removeWhere((i) => ids.contains(i.id)),
+          done..removeWhere((i) => ids.contains(i.id)),
+        ));
   }
 
   void remove(String id) => _remove({id});
@@ -170,17 +188,30 @@ class AppState extends ChangeNotifier {
   void clearDone() => _remove({for (final i in done) i.id});
 
   void undoRemove() {
-    if (_lastRemoved.isEmpty) return;
+    final before = _beforeRemove;
+    if (before == null) return;
     final removed = _lastRemoved;
-    _lastRemoved = const [];
+    _beforeRemove = null;
     _edit(() {
-      final list = [..._items];
-      for (final (item, index) in removed) {
-        if (list.any((i) => i.id == item.id)) continue;
-        list.insert(index.clamp(0, list.length), item);
-      }
-      _items = _sorted(list);
+      final missing = removed.difference({for (final i in _items) i.id});
+      final all = _unticked(_items);
+      final oldestFirst = [...done.reversed];
+      _putBack(missing, _unticked(before), all);
+      _putBack(missing, [...before.reversed.where((i) => i.done)], oldestFirst);
+      _items = _ticked(all, [...oldestFirst.reversed]);
     });
+  }
+
+  static void _putBack(Set<String> missing, List<ShoppingItem> before,
+      List<ShoppingItem> list) {
+    for (final (index, item) in before.indexed) {
+      if (!missing.contains(item.id)) continue;
+      var at = 0;
+      for (var i = index - 1; i >= 0 && at == 0; i--) {
+        at = list.lastIndexWhere((other) => other.id == before[i].id) + 1;
+      }
+      list.insert(at, item);
+    }
   }
 
   void reorder(int oldIndex, int newIndex) {
