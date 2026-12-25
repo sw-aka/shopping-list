@@ -2,10 +2,13 @@ package com.alldeploy.shoppinglist
 
 import android.app.Activity
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -60,6 +63,17 @@ class QuickAddActivity : Activity() {
         input = findViewById(R.id.quick_add_input)
         input.setTextColor(colors.text)
         input.setHintTextColor(colors.sub)
+        input.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(
+                host: View,
+                info: AccessibilityNodeInfo
+            ) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                val label = getString(R.string.widget_add)
+                if (input.text.isEmpty()) info.text = label
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.hintText = label
+            }
+        }
         input.setOnEditorActionListener { _, actionId, event ->
             when {
                 actionId == EditorInfo.IME_ACTION_DONE -> {
@@ -109,10 +123,11 @@ class QuickAddActivity : Activity() {
         Prefs.saveItems(this, items)
         ListWidgetProvider.refreshAll(this)
         input.setText("")
-        input.announceForAccessibility(
+        val added =
             if (names.size == 1) getString(R.string.widget_added, names[0])
             else getString(R.string.widget_added_many, names.size)
-        )
+        input.hint = added
+        input.announceForAccessibility(added)
     }
 
     // The w marker after the timestamp separates widget ids from Flutter ids.
