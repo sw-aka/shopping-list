@@ -132,17 +132,16 @@ class AppState extends ChangeNotifier {
     _items = [...active, ...done];
   }
 
-  String? get _lastTicked => _undoIds
-      .where((id) => _items.any((i) => i.id == id && i.done))
+  ShoppingItem? get lastTicked => _undoIds
+      .map((id) => _items.where((i) => i.id == id && i.done).firstOrNull)
+      .nonNulls
       .firstOrNull;
 
-  bool get canUndoTick => _lastTicked != null;
-
   String? undoTick() {
-    final id = _lastTicked;
-    if (id == null) return null;
-    toggle(id);
-    return _items.firstWhere((i) => i.id == id).name;
+    final item = lastTicked;
+    if (item == null) return null;
+    toggle(item.id);
+    return item.name;
   }
 
   void rename(String id, String name) {

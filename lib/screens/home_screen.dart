@@ -157,6 +157,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       builder: (context, _) {
         final theme = Theme.of(context);
         final empty = state.items.isEmpty;
+        final left = state.items.length - state.doneCount;
+        final ticked = state.lastTicked?.name;
+        final status = [
+          if (left > 0) '$left left',
+          if (ticked != null) left > 0 ? 'ticked $ticked' : 'Ticked $ticked',
+        ].join(', ');
         final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
         final margin =
             max(0.0, (MediaQuery.sizeOf(context).width - _maxListWidth) / 2);
@@ -170,9 +176,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Semantics(header: true, child: const Text('Shopping')),
-                  if (!empty)
+                  if (status.isNotEmpty)
                     Text(
-                      '${state.doneCount} of ${state.items.length} done',
+                      status,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant),
                     ),
@@ -181,10 +189,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             actionsPadding: EdgeInsets.symmetric(horizontal: margin),
             actions: [
-              if (state.canUndoTick)
+              if (ticked != null)
                 IconButton(
                   icon: const Icon(Icons.undo),
-                  tooltip: 'Undo last tick',
+                  tooltip: 'Undo ticking $ticked',
                   onPressed: _undoTick,
                 ),
               IconButton(
@@ -259,7 +267,7 @@ class _AllDone extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
       child: Text(
-        'All ticked off, nice work',
+        'All ticked off',
         style: theme.textTheme.titleMedium
             ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
       ),
