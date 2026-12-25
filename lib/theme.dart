@@ -28,7 +28,10 @@ ThemeData buildTheme(AppPalette palette, Brightness brightness) {
       foregroundColor: scheme.onSurface,
       centerTitle: false,
     ),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    snackBarTheme: const SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      elevation: 0,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       border: OutlineInputBorder(
