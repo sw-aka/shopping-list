@@ -2,4 +2,7 @@
 <resources>
     <color name="splash_background">#F6F8F6</color>
     <color name="brand">#2E7D5B</color>
+    <color name="widget_text">#1B1B1B</color>
+    <color name="widget_sub">#5F6360</color>
+    <color name="widget_accent">#226A4C</color>
 </resources>

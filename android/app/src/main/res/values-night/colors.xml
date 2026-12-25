@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">#1E1F1E</color>
+    <color name="widget_text">#ECECEC</color>
+    <color name="widget_sub">#A9ACA9</color>
+    <color name="widget_accent">#8ED5B0</color>
 </resources>
