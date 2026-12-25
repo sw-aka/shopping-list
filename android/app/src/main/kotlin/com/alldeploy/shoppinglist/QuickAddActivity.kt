@@ -79,8 +79,9 @@ class QuickAddActivity : Activity() {
     private fun submit() {
         val name = input.text.toString().trim()
         if (name.isEmpty()) return
-        val items = Prefs.loadItems(this)
-        items.put(
+        val items = Prefs.loadItemList(this)
+        Prefs.insertActive(
+            items,
             JSONObject()
                 .put("id", newId())
                 .put("name", name)

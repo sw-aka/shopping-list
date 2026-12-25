@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.widget.RemoteViews
-import org.json.JSONArray
 
 /** Widget taps update the shared store, which Flutter reloads on resume. */
 class ListWidgetProvider : AppWidgetProvider() {
@@ -162,7 +161,7 @@ class ListWidgetProvider : AppWidgetProvider() {
         val itemId = intent.getStringExtra(EXTRA_ITEM_ID) ?: return
         val op = intent.getStringExtra(EXTRA_OP) ?: return
 
-        val list = toList(Prefs.loadItems(context))
+        val list = Prefs.loadItemList(context)
         val index = list.indexOfFirst { it.optString("id") == itemId }
         if (index < 0) return
 
@@ -176,13 +175,13 @@ class ListWidgetProvider : AppWidgetProvider() {
             }
             else -> return
         }
-        Prefs.saveItems(context, toJson(list))
+        Prefs.saveItems(context, list)
         refreshAll(context)
     }
 
     /** Skips stale undo ids and restores the most recent valid tick. */
     private fun handleUndo(context: Context) {
-        val list = toList(Prefs.loadItems(context))
+        val list = Prefs.loadItemList(context)
         val undo = Prefs.loadUndoIds(context)
         while (undo.isNotEmpty()) {
             val id = undo.removeAt(0)
@@ -192,19 +191,11 @@ class ListWidgetProvider : AppWidgetProvider() {
             if (index < 0) continue
             val item = list.removeAt(index)
             item.put("done", false)
-            val firstDone = list.indexOfFirst { it.optBoolean("done") }
-            list.add(if (firstDone < 0) list.size else firstDone, item)
-            Prefs.saveItems(context, toJson(list))
+            Prefs.insertActive(list, item)
+            Prefs.saveItems(context, list)
             break
         }
         Prefs.saveUndoIds(context, undo)
         refreshAll(context)
     }
-
-    private fun toList(items: JSONArray): MutableList<org.json.JSONObject> =
-        (0 until items.length()).mapNotNull { items.optJSONObject(it) }
-            .toMutableList()
-
-    private fun toJson(list: List<org.json.JSONObject>): JSONArray =
-        JSONArray().also { array -> list.forEach { array.put(it) } }
 }

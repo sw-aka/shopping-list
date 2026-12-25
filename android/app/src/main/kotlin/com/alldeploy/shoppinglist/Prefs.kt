@@ -31,8 +31,19 @@ object Prefs {
         }
     }
 
-    fun saveItems(context: Context, items: JSONArray) {
-        val json = JSONObject().put("items", items).toString()
+    fun loadItemList(context: Context): MutableList<JSONObject> {
+        val items = loadItems(context)
+        return (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+            .sortedBy { it.optBoolean("done") }.toMutableList()
+    }
+
+    fun insertActive(list: MutableList<JSONObject>, item: JSONObject) {
+        val firstDone = list.indexOfFirst { it.optBoolean("done") }
+        list.add(if (firstDone < 0) list.size else firstDone, item)
+    }
+
+    fun saveItems(context: Context, items: List<JSONObject>) {
+        val json = JSONObject().put("items", JSONArray(items)).toString()
         get(context).edit().putString(KEY_LIST, json).apply()
     }
 

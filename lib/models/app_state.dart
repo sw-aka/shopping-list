@@ -42,10 +42,16 @@ class AppState extends ChangeNotifier {
   String _newId() =>
       '${DateTime.now().microsecondsSinceEpoch}-${_nextId++}';
 
+  void _insertActive(List<ShoppingItem> list, ShoppingItem item) {
+    final firstDone = list.indexWhere((i) => i.done);
+    list.insert(firstDone < 0 ? list.length : firstDone, item);
+    _items = list;
+  }
+
   void add(String name) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
-    _items = [..._items, ShoppingItem(id: _newId(), name: trimmed)];
+    _insertActive([..._items], ShoppingItem(id: _newId(), name: trimmed));
     _persist();
     notifyListeners();
   }
@@ -57,13 +63,11 @@ class AppState extends ChangeNotifier {
     final updated = _items[index].copyWith(done: !_items[index].done);
     final list = [..._items]..removeAt(index);
     if (updated.done) {
-      list.add(updated);
+      _items = list..add(updated);
       _store.pushUndo(id);
     } else {
-      final firstDone = list.indexWhere((i) => i.done);
-      list.insert(firstDone < 0 ? list.length : firstDone, updated);
+      _insertActive(list, updated);
     }
-    _items = list;
     _persist();
     notifyListeners();
   }
