@@ -15,6 +15,7 @@ object Prefs {
     const val KEY_THEME_ACCENT = "theme_accent"
     const val KEY_THEME_ACCENT_DARK = "theme_accent_dark"
     const val KEY_UNDO = "undo_ids"
+    const val KEY_ROW_SOURCE = "widget_row_source"
 
     const val UNDO_LIMIT = 3
 
@@ -23,6 +24,14 @@ object Prefs {
 
     fun get(context: Context): SharedPreferences =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun rowSource(context: Context) = get(context).getInt(KEY_ROW_SOURCE, 0)
+
+    fun setRowSource(context: Context, service: Boolean) {
+        val last = rowSource(context)
+        if ((last % 2 == 1) == service) return
+        get(context).edit().putInt(KEY_ROW_SOURCE, last + 1).apply()
+    }
 
     fun loadItems(context: Context): JSONArray {
         val raw = get(context).getString(KEY_LIST, null) ?: return JSONArray()

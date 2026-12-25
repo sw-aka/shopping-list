@@ -7,8 +7,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
+import org.json.JSONObject
 
 /** Widget taps update the shared store, which Flutter reloads on resume. */
 class ListWidgetProvider : AppWidgetProvider() {
@@ -26,13 +28,35 @@ class ListWidgetProvider : AppWidgetProvider() {
                 ComponentName(context, ListWidgetProvider::class.java)
             )
             if (ids.isEmpty()) return
-            for (id in ids) render(context, manager, id)
-            manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
+            val serviceIds = ids.filterNot { render(context, manager, it) }
+            if (serviceIds.isNotEmpty()) {
+                manager.notifyAppWidgetViewDataChanged(
+                    serviceIds.toIntArray(), R.id.widget_list
+                )
+            }
         }
 
-        fun render(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        private fun fitsInOneUpdate(items: List<JSONObject>) =
+            items.size <= 100 && items.sumOf { it.optString("name").length } <= 20_000
+
+        internal fun serviceIntent(context: Context, widgetId: Int) =
+            Intent(context, ListWidgetService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                // RemoteViews caches adapters by intent, so each widget needs its own URI.
+                data = Uri.parse("shoppinglist://widget/$widgetId/${Prefs.rowSource(context)}")
+            }
+
+        fun render(context: Context, manager: AppWidgetManager, widgetId: Int): Boolean {
             val colors = WidgetColors(context)
-            val views = RemoteViews(context.packageName, R.layout.widget_root)
+            val items = Prefs.loadItemList(context)
+            val active = items.filterNot { it.optBoolean("done") }
+            val sendRows =
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && fitsInOneUpdate(active)
+            Prefs.setRowSource(context, !sendRows)
+            val views = RemoteViews(
+                context.packageName,
+                if (sendRows) R.layout.widget_root else R.layout.widget_root_service
+            )
 
             views.setInt(R.id.widget_root, "setBackgroundResource", colors.background)
             colors.setText(views, R.id.widget_title)
@@ -41,8 +65,7 @@ class ListWidgetProvider : AppWidgetProvider() {
             colors.setSub(views, R.id.widget_undo, "setColorFilter")
             colors.setAccent(views, R.id.widget_add)
 
-            val items = Prefs.loadItemList(context)
-            val left = items.count { !it.optBoolean("done") }
+            val left = active.size
             // Ignore undo entries for deleted or already unticked items.
             val ticked = Prefs.loadUndoIds(context).firstNotNullOfOrNull { id ->
                 items.find { it.optString("id") == id && it.optBoolean("done") }
@@ -84,12 +107,15 @@ class ListWidgetProvider : AppWidgetProvider() {
                 )
             )
 
-            val adapterIntent = Intent(context, ListWidgetService::class.java).apply {
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-                // RemoteViews caches adapters by intent, so each widget needs its own URI.
-                data = Uri.parse("shoppinglist://widget/$widgetId")
+            if (sendRows) {
+                val rows = RemoteViews.RemoteCollectionItems.Builder()
+                    .setHasStableIds(true)
+                    .setViewTypeCount(1)
+                for (item in active) rows.addItem(rowId(item), itemRow(context, colors, item))
+                views.setRemoteAdapter(R.id.widget_list, rows.build())
+            } else {
+                views.setRemoteAdapter(R.id.widget_list, serviceIntent(context, widgetId))
             }
-            views.setRemoteAdapter(R.id.widget_list, adapterIntent)
             views.setEmptyView(R.id.widget_list, R.id.widget_empty)
 
             val itemIntent = Intent(context, ListWidgetProvider::class.java).apply {
@@ -127,6 +153,7 @@ class ListWidgetProvider : AppWidgetProvider() {
             )
 
             manager.updateAppWidget(widgetId, views)
+            return sendRows
         }
     }
 
