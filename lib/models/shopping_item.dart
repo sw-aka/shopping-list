@@ -13,9 +13,9 @@ class ShoppingItem {
   Map<String, Object?> toJson() => {'id': id, 'name': name, 'done': done};
 
   factory ShoppingItem.fromJson(Map<String, Object?> json) => ShoppingItem(
-        id: json['id'] as String? ?? '',
-        name: json['name'] as String? ?? '',
-        done: json['done'] as bool? ?? false,
+        id: json['id']?.toString() ?? '',
+        name: json['name']?.toString() ?? '',
+        done: json['done'] == true,
       );
 
   static List<ShoppingItem> listFromJsonString(String? source) {
