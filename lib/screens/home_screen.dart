@@ -1,10 +1,16 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/app_state.dart';
 import '../models/shopping_item.dart';
 import '../services/store.dart';
-import '../theme.dart';
+import '../widgets/item_row.dart';
+import '../widgets/move_animation.dart';
+import 'sheets.dart';
+
+const _maxListWidth = 640.0;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.state});
@@ -16,6 +22,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  final _moves = MoveTracker();
+
   AppState get state => widget.state;
 
   @override
@@ -41,131 +49,102 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _checkLaunchAction() async {
     final action = await Store().takeLaunchAction();
-    if (action == 'add' && mounted) _showAddSheet();
+    if (action == 'add' && mounted) _add();
   }
 
-  Future<void> _showAddSheet() async {
-    final controller = TextEditingController();
-    final focusNode = FocusNode();
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 16,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: controller,
-                focusNode: focusNode,
-                autofocus: true,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(hintText: 'Add an item…'),
-                onSubmitted: (value) {
-                  state.add(value);
-                  // Keep the sheet open for the next item.
-                  controller.clear();
-                  focusNode.requestFocus();
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            IconButton.filled(
-              icon: const Icon(Icons.add),
-              tooltip: 'Add',
-              onPressed: () {
-                state.add(controller.text);
-                controller.clear();
-                focusNode.requestFocus();
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-    // Save any text left in the field when it closes.
-    state.add(controller.text);
-    controller.dispose();
-    focusNode.dispose();
-  }
+  void _add() => showAddSheet(context, state);
 
-  void _showThemeSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => ListenableBuilder(
-        listenable: state,
-        builder: (context, _) => Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Appearance',
-                  style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 16),
-              SegmentedButton<ThemeMode>(
-                segments: const [
-                  ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text('Auto'),
-                      icon: Icon(Icons.brightness_auto)),
-                  ButtonSegment(
-                      value: ThemeMode.light,
-                      label: Text('Light'),
-                      icon: Icon(Icons.light_mode)),
-                  ButtonSegment(
-                      value: ThemeMode.dark,
-                      label: Text('Dark'),
-                      icon: Icon(Icons.dark_mode)),
-                ],
-                selected: {state.themeMode},
-                onSelectionChanged: (selection) =>
-                    state.setThemeMode(selection.first),
-              ),
-              const SizedBox(height: 24),
-              Text('Colour', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (var i = 0; i < appPalettes.length; i++)
-                    _PaletteDot(
-                      palette: appPalettes[i],
-                      selected: i == state.paletteIndex,
-                      onTap: () => state.setPalette(i),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  Future<void> _edit(ShoppingItem item) async {
+    if (!await showEditSheet(context, state, item)) return;
+    _moves.capture();
+    _remove(item);
   }
 
   void _share() {
     SharePlus.instance.share(ShareParams(text: shareText(state.items)));
   }
 
-  void _removeItem(ShoppingItem item) {
+  void _remove(ShoppingItem item) {
     state.remove(item.id);
+    _offerUndo('Removed ${item.name}');
+  }
+
+  void _clearDone() {
+    final done = state.done;
+    state.clearDone();
+    _offerUndo(done.length == 1
+        ? 'Removed ${done.single.name}'
+        : 'Removed ${done.length} items');
+  }
+
+  void _offerUndo(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text('Removed ${item.name}'),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: state.undoRemove,
-        ),
+        content: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
+        width: min(MediaQuery.sizeOf(context).width - 32, 608),
+        duration: const Duration(seconds: 6),
+        persist: MediaQuery.accessibleNavigationOf(context),
+        action: SnackBarAction(label: 'Undo', onPressed: _undoRemove),
       ));
+  }
+
+  void _undoRemove() {
+    _moves.capture();
+    state.undoRemove();
+  }
+
+  Widget _row(ShoppingItem item, {int? dragIndex}) => ItemRow(
+        key: ValueKey(item.id),
+        item: item,
+        moves: _moves,
+        dragIndex: dragIndex,
+        onToggle: () {
+          _moves.capture();
+          state.toggle(item.id);
+        },
+        onEdit: () => _edit(item),
+        onRemove: () => _remove(item),
+      );
+
+  Widget _list(double margin) {
+    final active = state.active;
+    final done = state.done;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(margin, 4, margin, 0),
+          sliver: active.isEmpty
+              ? const SliverToBoxAdapter(child: _AllDone())
+              : SliverReorderableList(
+                  itemCount: active.length,
+                  onReorderItem: state.reorder,
+                  proxyDecorator: (child, index, animation) =>
+                      Material(elevation: 4, child: child),
+                  itemBuilder: (context, index) =>
+                      _row(active[index], dragIndex: index),
+                ),
+        ),
+        if (done.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: margin),
+            sliver: SliverMainAxisGroup(slivers: [
+              SliverToBoxAdapter(
+                child: _DoneHeader(count: done.length, onClear: _clearDone),
+              ),
+              SliverList.builder(
+                itemCount: done.length,
+                itemBuilder: (context, index) => _row(done[index]),
+              ),
+            ]),
+          ),
+        SliverPadding(
+          padding: EdgeInsets.only(
+              bottom: 96 + MediaQuery.viewPaddingOf(context).bottom),
+        ),
+      ],
+    );
   }
 
   @override
@@ -173,77 +152,58 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
-        final items = state.items;
+        final theme = Theme.of(context);
+        final empty = state.items.isEmpty;
+        final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
+        final margin =
+            max(0.0, (MediaQuery.sizeOf(context).width - _maxListWidth) / 2);
         return Scaffold(
           appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Shopping'),
-                if (items.isNotEmpty)
-                  Text(
-                    '${state.doneCount} of ${items.length} done',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.outline),
-                  ),
-              ],
+            toolbarHeight:
+                MediaQuery.textScalerOf(context).scale(10) > 11 ? 76 : 64,
+            title: Padding(
+              padding: EdgeInsetsDirectional.only(start: margin),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(header: true, child: const Text('Shopping')),
+                  if (!empty)
+                    Text(
+                      '${state.doneCount} of ${state.items.length} done',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                ],
+              ),
             ),
+            actionsPadding: EdgeInsets.symmetric(horizontal: margin),
             actions: [
               IconButton(
                 icon: const Icon(Icons.share_outlined),
                 tooltip: 'Share list',
-                onPressed: items.isEmpty ? null : _share,
+                onPressed: empty ? null : _share,
               ),
-              PopupMenuButton<String>(
-                onSelected: (value) => switch (value) {
-                  'theme' => _showThemeSheet(),
-                  'clear_done' => state.clearDone(),
-                  _ => null,
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: 'theme',
-                    child: ListTile(
-                      leading: Icon(Icons.palette_outlined),
-                      title: Text('Appearance'),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'clear_done',
-                    enabled: state.doneCount > 0,
-                    child: const ListTile(
-                      leading: Icon(Icons.cleaning_services_outlined),
-                      title: Text('Clear completed'),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                ],
+              IconButton(
+                icon: const Icon(Icons.palette_outlined),
+                tooltip: 'Appearance',
+                onPressed: () => showAppearanceSheet(context, state),
               ),
             ],
           ),
-          body: items.isEmpty
-              ? _EmptyState(onAdd: _showAddSheet)
-              : ReorderableListView.builder(
-                  buildDefaultDragHandles: false,
-                  padding: const EdgeInsets.only(bottom: 96, top: 4),
-                  itemCount: items.length,
-                  onReorderItem: state.reorder,
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    return _ItemTile(
-                      key: ValueKey(item.id),
-                      item: item,
-                      index: index,
-                      onToggle: () => state.toggle(item.id),
-                      onDismissed: () => _removeItem(item),
-                    );
-                  },
-                ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: _showAddSheet,
-            icon: const Icon(Icons.add),
-            label: const Text('Add item'),
+          body: SafeArea(
+            top: false,
+            bottom: false,
+            child: empty ? const _EmptyState() : _list(margin),
+          ),
+          floatingActionButton: Padding(
+            padding: EdgeInsetsDirectional.only(end: margin),
+            child: FloatingActionButton.extended(
+              onPressed: _add,
+              isExtended: !largeText,
+              tooltip: largeText ? 'Add item' : null,
+              icon: const Icon(Icons.add),
+              label: const Text('Add item'),
+            ),
           ),
         );
       },
@@ -251,125 +211,80 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-class _ItemTile extends StatelessWidget {
-  const _ItemTile({
-    super.key,
-    required this.item,
-    required this.index,
-    required this.onToggle,
-    required this.onDismissed,
-  });
+class _DoneHeader extends StatelessWidget {
+  const _DoneHeader({required this.count, required this.onClear});
 
-  final ShoppingItem item;
-  final int index;
-  final VoidCallback onToggle;
-  final VoidCallback onDismissed;
+  final int count;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Dismissible(
-      key: ValueKey('dismiss-${item.id}'),
-      direction: DismissDirection.endToStart,
-      onDismissed: (_) => onDismissed(),
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 24),
-        color: scheme.errorContainer,
-        child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
-      ),
-      child: ListTile(
-        onTap: onToggle,
-        leading: Checkbox(
-          value: item.done,
-          onChanged: (_) => onToggle(),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(6),
-          ),
-        ),
-        title: AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 150),
-          style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                decoration:
-                    item.done ? TextDecoration.lineThrough : TextDecoration.none,
-                color: item.done ? scheme.outline : scheme.onSurface,
-              ),
-          child: Text(item.name),
-        ),
-        trailing: ReorderableDragStartListener(
-          index: index,
-          child: Icon(Icons.drag_handle, color: scheme.outlineVariant),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onAdd});
-
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 4, 0),
+      child: Row(
         children: [
-          Icon(Icons.shopping_basket_outlined,
-              size: 72, color: scheme.outlineVariant),
-          const SizedBox(height: 16),
-          Text('Nothing to buy yet',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(color: scheme.outline)),
-          const SizedBox(height: 8),
-          TextButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add),
-            label: const Text('Add your first item'),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Done ($count)',
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
           ),
+          TextButton(onPressed: onClear, child: const Text('Remove all')),
         ],
       ),
     );
   }
 }
 
-class _PaletteDot extends StatelessWidget {
-  const _PaletteDot({
-    required this.palette,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final AppPalette palette;
-  final bool selected;
-  final VoidCallback onTap;
+class _AllDone extends StatelessWidget {
+  const _AllDone();
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: palette.name,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: palette.seed,
-            shape: BoxShape.circle,
-            border: selected
-                ? Border.all(color: scheme.onSurface, width: 3)
-                : Border.all(color: scheme.outlineVariant),
-          ),
-          child: selected
-              ? const Icon(Icons.check, color: Colors.white)
-              : null,
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      child: Text(
+        'All ticked off, nice work',
+        style: theme.textTheme.titleMedium
+            ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.shopping_basket_outlined, size: 72, color: scheme.outline),
+            const SizedBox(height: 16),
+            Text('Nothing to buy yet',
+                style: theme.textTheme.titleMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant)),
+            const SizedBox(height: 8),
+            Text(
+              'Tap an item to tick it off, hold it to edit, '
+              'swipe left to remove it.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
         ),
       ),
     );
