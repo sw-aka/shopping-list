@@ -74,6 +74,7 @@ class QuickAddActivity : Activity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.hintText = label
             }
         }
+        input.setOnFocusChangeListener { _, _ -> input.setHint(R.string.widget_add) }
         input.setOnEditorActionListener { _, actionId, event ->
             when {
                 actionId == EditorInfo.IME_ACTION_DONE -> {
