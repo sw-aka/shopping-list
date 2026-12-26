@@ -55,7 +55,11 @@ class ListWidgetProvider : AppWidgetProvider() {
             Prefs.setRowSource(context, !sendRows)
             val views = RemoteViews(
                 context.packageName,
-                if (sendRows) R.layout.widget_root else R.layout.widget_root_service
+                when {
+                    sendRows -> R.layout.widget_root
+                    colors.fromResources -> R.layout.widget_root_auto
+                    else -> R.layout.widget_root_service
+                }
             )
 
             views.setInt(R.id.widget_root, "setBackgroundResource", colors.background)
@@ -63,7 +67,7 @@ class ListWidgetProvider : AppWidgetProvider() {
             colors.setSub(views, R.id.widget_status)
             colors.setSub(views, R.id.widget_empty)
             colors.setSub(views, R.id.widget_undo, "setColorFilter")
-            colors.setAccent(views, R.id.widget_add)
+            colors.setAccent(views, R.id.widget_add, R.id.widget_add_night)
 
             val left = active.size
             // Ignore undo entries for deleted or already unticked items.
@@ -138,6 +142,7 @@ class ListWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_add, add)
+            views.setOnClickPendingIntent(R.id.widget_add_night, add)
 
             val openIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK

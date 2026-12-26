@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="widget_root_service" type="layout">@layout/widget_root</item>
+    <item name="widget_root_auto" type="layout">@layout/widget_root</item>
+    <item name="widget_item_auto" type="layout">@layout/widget_item</item>
 </resources>

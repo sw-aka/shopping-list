@@ -31,7 +31,10 @@ internal fun itemRow(context: Context, colors: WidgetColors, item: JSONObject): 
 }
 
 private fun blankRow(context: Context, colors: WidgetColors) =
-    RemoteViews(context.packageName, R.layout.widget_item).also {
+    RemoteViews(
+        context.packageName,
+        if (colors.fromResources) R.layout.widget_item_auto else R.layout.widget_item
+    ).also {
         colors.setText(it, R.id.item_name)
         colors.setSub(it, R.id.item_check, "setColorFilter")
     }
@@ -61,7 +64,7 @@ private class ListRemoteViewsFactory(
 
     override fun getLoadingView(): RemoteViews = blankRow(context, WidgetColors(context))
 
-    override fun getViewTypeCount() = 1
+    override fun getViewTypeCount() = 2
 
     override fun getItemId(position: Int) =
         items.getOrNull(position)?.let(::rowId) ?: position.toLong()
