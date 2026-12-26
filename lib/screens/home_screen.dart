@@ -72,14 +72,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _offerUndo(String message) {
     if (!mounted) return;
+    final accessible = MediaQuery.accessibleNavigationOf(context);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
         width: min(MediaQuery.sizeOf(context).width - 32, 608),
-        duration: Duration(
-            seconds: MediaQuery.accessibleNavigationOf(context) ? 60 : 6),
-        persist: false,
+        duration: const Duration(seconds: 6),
+        persist: accessible,
+        showCloseIcon: accessible,
         action: SnackBarAction(label: 'Undo', onPressed: _undoRemove),
       ));
   }
