@@ -1,0 +1,187 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: Check version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      code: ${{ steps.version.outputs.code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read version
+        id: version
+        run: |
+          read_code() { sed -nE 's/^version: [0-9]+\.[0-9]+\.[0-9]+\+([0-9]+)$/\1/p'; }
+          name=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$/\1/p' pubspec.yaml)
+          code=$(read_code < pubspec.yaml)
+          if [ -z "$name" ] || [ -z "$code" ]; then
+            echo "::error::pubspec.yaml needs a line like version: 1.2.3+4"
+            exit 1
+          fi
+          if [ "$code" -lt 1 ] || [ "$code" -gt 999 ]; then
+            echo "::error::Build number $code must be between 1 and 999"
+            exit 1
+          fi
+          latest=$(git tag -l 'v*' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' | sort -V | tail -1)
+          if [ -n "$latest" ]; then
+            highest=$(printf '%s\n%s\n' "$latest" "$name" | sort -V | tail -1)
+            if [ "$latest" = "$name" ] || [ "$highest" != "$name" ]; then
+              echo "::error::Version $name must be higher than $latest"
+              exit 1
+            fi
+            latest_code=$(git show "v$latest:pubspec.yaml" | read_code)
+            if [ -z "$latest_code" ]; then
+              echo "::error::Cannot read the build number of $latest"
+              exit 1
+            fi
+            if [ "$code" -le "$latest_code" ]; then
+              echo "::error::Build number $code must be higher than $latest_code"
+              exit 1
+            fi
+          fi
+          for changelog in "$code" "$((2000 + code))"; do
+            if [ ! -s "fastlane/metadata/android/en-US/changelogs/$changelog.txt" ]; then
+              echo "::error::Changelog $changelog.txt is missing"
+              exit 1
+            fi
+          done
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build
+    needs: version
+    uses: ./.github/workflows/build-apk.yml
+
+  sign:
+    name: Sign and publish
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: signing
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+      CODE: ${{ needs.version.outputs.code }}
+      CERTIFICATE: c6ffedd21880bb832f5c0b1d6aabd5abb20e6d5fac9bfd4756144e34c2e0792a
+      UNSIGNED: ${{ github.workspace }}/unsigned
+      SIGNED: ${{ github.workspace }}/signed
+    steps:
+      - name: Check main and the version tag
+        run: |
+          tip=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::error::main has moved on, start a new run"
+            exit 1
+          fi
+          tag=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/v$VERSION")
+          if [ -n "$tag" ]; then
+            echo "::error::Tag v$VERSION already exists"
+            exit 1
+          fi
+
+      - name: Download unsigned APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: shopping-list-unsigned-apks
+          path: unsigned
+
+      - name: Sign APKs
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SHOPPING_LIST_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SHOPPING_LIST_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add SHOPPING_LIST_KEYSTORE_BASE64 and SHOPPING_LIST_KEYSTORE_PASSWORD to the signing environment"
+            exit 1
+          fi
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          keystore="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          (umask 077; printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore")
+          unset KEYSTORE_BASE64
+          mkdir "$SIGNED"
+          sign() {
+            local input="$UNSIGNED/$1" output="$SIGNED/shopping-list-$VERSION-$2.apk"
+            if "$tools/apksigner" verify "$input" > /dev/null 2>&1; then
+              echo "::error::$1 is already signed"
+              return 1
+            fi
+            "$tools/apksigner" sign --ks "$keystore" --ks-key-alias shopping-list \
+              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+              --v1-signing-enabled false --v2-signing-enabled true \
+              --v3-signing-enabled true --v4-signing-enabled false \
+              --alignment-preserved --out "$output" "$input"
+          }
+          sign app-release.apk universal
+          sign app-arm64-v8a-release.apk arm64-v8a
+          sign app-armeabi-v7a-release.apk armeabi-v7a
+          sign app-x86_64-release.apk x86_64
+
+      - name: Verify signed APKs
+        run: |
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          fail() { echo "::error::$1"; exit 1; }
+          check() {
+            local input="$UNSIGNED/$1" output="$SIGNED/shopping-list-$VERSION-$2.apk"
+            local certificates badging permissions abis end offset rest
+            certificates=$("$tools/apksigner" verify --print-certs "$output" \
+              | sed -nE '/^Source Stamp/d; s/.*certificate SHA-256 digest: *//p' | sort -u)
+            [ "$certificates" = "$CERTIFICATE" ] || fail "$2: wrong signing certificate"
+            badging=$("$tools/aapt" dump badging "$output")
+            grep -qF "package: name='com.alldeploy.shoppinglist' versionCode='$3' versionName='$VERSION'" <<< "$badging" \
+              || fail "$2: wrong app ID or version"
+            abis=$(sed -n 's/^native-code: *//p' <<< "$badging" | tr -d "'" | tr -s ' ' '\n' | sort | xargs)
+            [ "$abis" = "$4" ] || fail "$2: unexpected native code: $abis"
+            permissions=$("$tools/aapt" dump permissions "$output")
+            if grep uses-permission <<< "$permissions" | grep -F android.permission.; then
+              fail "$2: requests system permissions"
+            fi
+            end=$(tail -c 22 "$input" | od -An -tx1 -v | tr -d ' \n')
+            [ "${end:0:8}" = 504b0506 ] || fail "$2: unreadable zip"
+            offset=$((16#${end:38:2}${end:36:2}${end:34:2}${end:32:2}))
+            rest=$(($(wc -c < "$input") - offset))
+            cmp <(head -c "$offset" "$input") <(head -c "$offset" "$output") \
+              || fail "$2: signing changed the contents"
+            cmp <(tail -c "$rest" "$input" | head -c "$((rest - 6))") \
+              <(tail -c "$rest" "$output" | head -c "$((rest - 6))") \
+              || fail "$2: signing changed the contents"
+          }
+          check app-release.apk universal "$CODE" 'arm64-v8a armeabi-v7a x86_64'
+          check app-arm64-v8a-release.apk arm64-v8a "$((2000 + CODE))" arm64-v8a
+          check app-armeabi-v7a-release.apk armeabi-v7a "$((1000 + CODE))" armeabi-v7a
+          check app-x86_64-release.apk x86_64 "$((4000 + CODE))" x86_64
+          size=$(wc -c < "$SIGNED/shopping-list-$VERSION-arm64-v8a.apk")
+          [ "$size" -le 31457280 ] || fail "arm64-v8a: larger than 30 MB"
+          (cd "$SIGNED" && sha256sum *.apk)
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "$SIGNED"/*.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Shopping List $VERSION" --generate-notes --latest
