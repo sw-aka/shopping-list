@@ -1,8 +1,7 @@
+New signing key: share your list to a notes app, then uninstall the old version first.
 - Ticked items move to a Done section and return to their old place when unticked.
 - Touch and hold an item to edit it. Paste a list to add one item per line.
 - Undo ticks in the app too.
-- New items go above ticked ones.
 - The widget shows what is left, follows dark mode and has larger buttons.
-- Touch and hold the app icon to add an item.
 - Changes made in the app and the widget no longer overwrite each other.
 - Better support for TalkBack, large text, landscape and tablets.

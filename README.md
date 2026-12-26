@@ -42,6 +42,8 @@ To add the widget, touch and hold an empty part of the home screen, open the wid
 
 ### Updating
 
+Version 0.2.0 has a new signing key, so Android cannot install it over 0.1.0 or 0.1.1. To keep your list, share it as text to a notes app first. Then uninstall the old version, install the new one and paste the list into it. Ticked items come back unticked. Later versions update normally.
+
 The app does not check for updates. Install a newer APK over the old one and your list is kept. Stay with the same kind of APK. You can move from the universal APK to a smaller one, but moving back means uninstalling first, which deletes your list.
 
 ### Obtainium
