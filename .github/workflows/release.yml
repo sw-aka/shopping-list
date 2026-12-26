@@ -2,6 +2,10 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      notes:
+        description: Text to show above the generated release notes
+        type: string
 
 permissions:
   contents: read
@@ -86,7 +90,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.name }}
       CODE: ${{ needs.version.outputs.code }}
-      CERTIFICATE: c6ffedd21880bb832f5c0b1d6aabd5abb20e6d5fac9bfd4756144e34c2e0792a
+      CERTIFICATE: fb45d762716ebfdf3a3cae28711980faada95a64d4f5634aefb42df49926c9de
       UNSIGNED: ${{ github.workspace }}/unsigned
       SIGNED: ${{ github.workspace }}/signed
     steps:
@@ -181,7 +185,8 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
         run: |
           gh release create "v$VERSION" "$SIGNED"/*.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Shopping List $VERSION" --generate-notes --latest
+            --title "Shopping List $VERSION" --notes "$NOTES" --generate-notes --latest
